@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101513">
+  <title>Rally — Ping Pong</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101513;
+      --panel: #171e1a;
+      --line: #2b3730;
+      --muted: #91a197;
+      --text: #f3f7f2;
+      --lime: #c6f36b;
+      --coral: #ff806b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(ellipse at 50% 5%, #243128 0, var(--bg) 55%);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: grid;
+      place-items: center;
+      padding: 28px 18px;
+    }
+    .app { width: min(100%, 980px); }
+    header { display: flex; justify-content: space-between; align-items: end; gap: 20px; margin: 0 2px 18px; }
+    .eyebrow { color: var(--lime); font-size: 11px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; }
+    h1 { margin: 5px 0 0; font-size: clamp(29px, 5vw, 42px); letter-spacing: -.055em; line-height: 1; }
+    .tagline { color: var(--muted); font-size: 14px; margin: 8px 0 0; }
+    .status { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 12px #c6f36b99; }
+    .game-shell { position: relative; overflow: hidden; border: 1px solid #35443a; border-radius: 16px; background: #141c17; box-shadow: 0 24px 80px #0007, 0 1px 0 #ffffff0a inset; }
+    canvas { display: block; width: 100%; aspect-ratio: 16 / 9; cursor: crosshair; touch-action: none; }
+    .scoreboard { position: absolute; inset: 20px 0 auto; display: flex; justify-content: center; align-items: center; gap: 22px; pointer-events: none; }
+    .score { min-width: 46px; text-align: center; font-size: 32px; font-weight: 750; line-height: 1; font-variant-numeric: tabular-nums; }
+    .score.player { color: var(--lime); }
+    .score.ai { color: var(--coral); }
+    .score-label { margin-top: 7px; color: #a4b0a7; font-size: 9px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+    .versus { color: #748078; font-size: 10px; font-weight: 800; letter-spacing: .14em; }
+    .overlay { position: absolute; inset: 0; display: grid; place-items: center; padding: 22px; background: #1017139c; backdrop-filter: blur(5px); transition: opacity .2s ease; }
+    .overlay.hidden { opacity: 0; pointer-events: none; }
+    .card { width: min(350px, 100%); padding: 27px 28px 24px; text-align: center; border: 1px solid #465448; border-radius: 14px; background: #18211beF; box-shadow: 0 18px 55px #0008; }
+    .card .kicker { color: var(--lime); font-size: 10px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; }
+    .card h2 { margin: 9px 0 7px; font-size: 27px; letter-spacing: -.04em; }
+    .card p { color: #aab6ad; font-size: 13px; line-height: 1.55; margin: 0 0 19px; }
+    button { border: 0; border-radius: 8px; padding: 12px 21px; background: var(--lime); color: #172010; font: inherit; font-size: 13px; font-weight: 850; cursor: pointer; transition: transform .15s, background .15s; }
+    button:hover { transform: translateY(-1px); background: #d7ff8b; }
+    button:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+    .bottom { display: flex; justify-content: space-between; align-items: center; gap: 15px; padding: 13px 3px 0; color: var(--muted); font-size: 12px; }
+    .hints { display: flex; flex-wrap: wrap; gap: 16px; }
+    .hint b { color: #d6dfd8; font-weight: 650; }
+    .reset { color: #cad3cc; background: transparent; padding: 5px 2px; font-size: 12px; font-weight: 650; }
+    .reset:hover { color: white; background: transparent; transform: none; }
+    @media (max-width: 560px) {
+      body { padding: 18px 12px; }
+      header { align-items: center; }
+      .tagline { font-size: 12px; }
+      .status { font-size: 0; gap: 0; }
+      .dot { width: 8px; height: 8px; }
+      .scoreboard { top: 12px; gap: 13px; }
+      .score { font-size: 25px; min-width: 34px; }
+      .score-label { font-size: 8px; margin-top: 4px; }
+      .card { padding: 20px; }
+      .bottom { font-size: 11px; }
+      .hints { gap: 8px 13px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div>
+        <div class="eyebrow">A little friendly competition</div>
+        <h1>Rally<span style="color:var(--lime)">.</span></h1>
+        <p class="tagline">You vs. the machine. First to 7 takes it.</p>
+      </div>
+      <div class="status"><span class="dot"></span> AI opponent online</div>
+    </header>
+
+    <section class="game-shell" aria-label="Ping pong game">
+      <canvas id="game" aria-label="Ping pong court. Move your mouse to control the green paddle." role="img"></canvas>
+      <div class="scoreboard" aria-live="polite">
+        <div><div class="score player" id="player-score">0</div><div class="score-label">You</div></div>
+        <div class="versus">—</div>
+        <div><div class="score ai" id="ai-score">0</div><div class="score-label">AI</div></div>
+      </div>
+      <div class="overlay" id="overlay">
+        <div class="card">
+          <div class="kicker" id="kicker">Ready when you are</div>
+          <h2 id="headline">Serve it up.</h2>
+          <p id="message">Move your mouse to guide your paddle. The AI is ready to return every shot.</p>
+          <button id="start">Start game</button>
+        </div>
+      </div>
+    </section>
+    <footer class="bottom">
+      <div class="hints"><span class="hint"><b>Mouse</b> move paddle</span><span class="hint"><b>W / S</b> keyboard</span><span class="hint"><b>Space</b> pause</span></div>
+      <button class="reset" id="reset">New game ↗</button>
+    </footer>
+  </main>
+
+  <script>
+    (() => {
+      const canvas = document.querySelector('#game');
+      const ctx = canvas.getContext('2d');
+      const overlay = document.querySelector('#overlay');
+      const startButton = document.querySelector('#start');
+      const resetButton = document.querySelector('#reset');
+      const playerScoreEl = document.querySelector('#player-score');
+      const aiScoreEl = document.querySelector('#ai-score');
+      const headline = document.querySelector('#headline');
+      const message = document.querySelector('#message');
+      const kicker = document.querySelector('#kicker');
+      const W = 960, H = 540, paddleW = 13, paddleH = 92, ballR = 8, winScore = 7;
+      let dpr = 1, playerY = H / 2, aiY = H / 2, ballX = W / 2, ballY = H / 2;
+      let vx = 0, vy = 0, playerScore = 0, aiScore = 0;
+      let running = false, paused = false, mouseY = null, keys = {}, lastTime = 0, pointTimer = 0;
+      let rally = 0;
+
+      function resize() {
+        const rect = canvas.getBoundingClientRect();
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+        ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+        draw();
+      }
+      function draw() {
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = '#141c17'; ctx.fillRect(0, 0, W, H);
+        // Court border and center line
+        ctx.strokeStyle = '#ffffff12'; ctx.lineWidth = 2; ctx.strokeRect(20, 20, W - 40, H - 40);
+        ctx.setLineDash([9, 12]); ctx.strokeStyle = '#d7e4da30'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(W / 2, 24); ctx.lineTo(W / 2, H - 24); ctx.stroke(); ctx.setLineDash([]);
+        // Center service marks
+        ctx.fillStyle = '#d7e4da25';
+        for (let y = 31; y < H - 24; y += 24) ctx.fillRect(W / 2 - 1, y, 2, 8);
+        // Subtle court glow
+        const glow = ctx.createRadialGradient(W / 2, H / 2, 20, W / 2, H / 2, 390);
+        glow.addColorStop(0, '#c6f36b08'); glow.addColorStop(1, '#c6f36b00');
+        ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+        // Paddles
+        roundedRect(39, playerY - paddleH / 2, paddleW, paddleH, 7, '#c6f36b');
+        roundedRect(W - 39 - paddleW, aiY - paddleH / 2, paddleW, paddleH, 7, '#ff806b');
+        // Ball and trail
+        ctx.beginPath(); ctx.arc(ballX - vx * .022, ballY - vy * .022, ballR * .8, 0, Math.PI * 2); ctx.fillStyle = '#ffffff25'; ctx.fill();
+        ctx.beginPath(); ctx.arc(ballX, ballY, ballR, 0, Math.PI * 2); ctx.fillStyle = '#f6f7ed'; ctx.shadowColor = '#f6f7ed88'; ctx.shadowBlur = 14; ctx.fill(); ctx.shadowBlur = 0;
+      }
+      function roundedRect(x, y, w, h, r, color) {
+        ctx.fillStyle = color; ctx.shadowColor = color + '55'; ctx.shadowBlur = 14;
+        ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); ctx.shadowBlur = 0;
+      }
+      function resetBall(direction = Math.random() < .5 ? -1 : 1) {
+        ballX = W / 2; ballY = H / 2;
+        const angle = (Math.random() * .8 - .4);
+        const speed = 430 + Math.min(rally * 10, 170);
+        vx = direction * speed * Math.cos(angle); vy = speed * Math.sin(angle);
+      }
+      function resetGame() {
+        playerScore = 0; aiScore = 0; rally = 0; playerY = aiY = H / 2;
+        playerScoreEl.textContent = '0'; aiScoreEl.textContent = '0';
+        resetBall(Math.random() < .5 ? -1 : 1);
+        paused = false; running = false;
+        showOverlay('Ready when you are', 'Serve it up.', 'Move your mouse to guide your paddle. The AI is ready to return every shot.', 'Start game');
+        draw();
+      }
+      function showOverlay(top, title, text, button) {
+        kicker.textContent = top; headline.textContent = title; message.textContent = text;
+        startButton.textContent = button; overlay.classList.remove('hidden');
+      }
+      function startGame() {
+        if (playerScore >= winScore || aiScore >= winScore) resetGame();
+        running = true; paused = false; pointTimer = 0;
+        overlay.classList.add('hidden'); lastTime = performance.now();
+        requestAnimationFrame(loop);
+      }
+      function loop(now) {
+        if (!running || paused) return;
+        const dt = Math.min((now - lastTime) / 1000, .03); lastTime = now;
+        update(dt); draw(); requestAnimationFrame(loop);
+      }
+      function update(dt) {
+        const minY = 20 + paddleH / 2, maxY = H - 20 - paddleH / 2;
+        if (mouseY !== null) playerY += (mouseY - playerY) * Math.min(1, dt * 18);
+        else if (keys.KeyW || keys.ArrowUp) playerY -= 520 * dt;
+        else if (keys.KeyS || keys.ArrowDown) playerY += 520 * dt;
+        playerY = Math.max(minY, Math.min(maxY, playerY));
+
+        // The AI tracks the incoming ball, with imperfect reaction and a speed cap.
+        const aiTarget = vx > 0 ? ballY + vy * Math.max(0, (W - 55 - ballX) / Math.max(vx, 1)) * .45 : H / 2;
+        const aiError = Math.sin(nowTime() * .0013) * 13;
+        const aiMove = Math.max(-390 * dt, Math.min(390 * dt, aiTarget + aiError - aiY));
+        aiY = Math.max(minY, Math.min(maxY, aiY + aiMove));
+
+        if (pointTimer > 0) { pointTimer -= dt; if (pointTimer <= 0) resetBall(playerScore > aiScore ? 1 : -1); return; }
+        ballX += vx * dt; ballY += vy * dt;
+        if (ballY - ballR < 21) { ballY = 21 + ballR; vy = Math.abs(vy); }
+        if (ballY + ballR > H - 21) { ballY = H - 21 - ballR; vy = -Math.abs(vy); }
+        const playerX = 39 + paddleW, aiX = W - 39 - paddleW;
+        if (vx < 0 && ballX - ballR <= playerX && ballX > playerX - 18 && Math.abs(ballY - playerY) < paddleH / 2 + ballR) hitPaddle(playerY, 1);
+        if (vx > 0 && ballX + ballR >= aiX && ballX < aiX + 18 && Math.abs(ballY - aiY) < paddleH / 2 + ballR) hitPaddle(aiY, -1);
+        if (ballX < -ballR) scorePoint(false);
+        if (ballX > W + ballR) scorePoint(true);
+      }
+      function nowTime() { return performance.now(); }
+      function hitPaddle(y, direction) {
+        const offset = (ballY - y) / (paddleH / 2);
+        const speed = Math.min(Math.hypot(vx, vy) * 1.045, 790);
+        const angle = offset * .92;
+        vx = direction * speed * Math.cos(angle); vy = speed * Math.sin(angle);
+        ballX = direction > 0 ? 39 + paddleW + ballR + 1 : W - 39 - paddleW - ballR - 1;
+        rally++;
+      }
+      function scorePoint(forPlayer) {
+        if (forPlayer) { playerScore++; playerScoreEl.textContent = playerScore; }
+        else { aiScore++; aiScoreEl.textContent = aiScore; }
+        rally = 0;
+        if (playerScore >= winScore || aiScore >= winScore) {
+          running = false;
+          const won = playerScore >= winScore;
+          showOverlay(won ? 'Match point' : 'Game over', won ? 'You win!' : 'AI takes it.', won ? 'Beautiful rally. Fancy another round?' : 'The machine got this one. Rematch?', 'Play again');
+        } else {
+          pointTimer = .75;
+        }
+      }
+      function pointerMove(event) {
+        const rect = canvas.getBoundingClientRect();
+        mouseY = Math.max(20 + paddleH / 2, Math.min(H - 20 - paddleH / 2, (event.clientY - rect.top) * H / rect.height));
+      }
+      canvas.addEventListener('pointermove', pointerMove);
+      canvas.addEventListener('pointerdown', event => { pointerMove(event); canvas.setPointerCapture?.(event.pointerId); });
+      window.addEventListener('keydown', event => {
+        keys[event.code] = true;
+        if (['Space', 'ArrowUp', 'ArrowDown'].includes(event.code)) event.preventDefault();
+        if (event.code === 'Space' && running) {
+          paused = !paused;
+          if (paused) { showOverlay('Taking a breather', 'Paused.', 'Press space or resume when you’re ready.', 'Resume'); }
+          else { overlay.classList.add('hidden'); lastTime = performance.now(); requestAnimationFrame(loop); }
+        }
+      });
+      window.addEventListener('keyup', event => { keys[event.code] = false; });
+      startButton.addEventListener('click', startGame);
+      resetButton.addEventListener('click', resetGame);
+      window.addEventListener('resize', resize);
+      resize(); resetBall(); draw();
+    })();
+  </script>
+</body>
+</html>
